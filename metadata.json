@@ -1,0 +1,6 @@
+{
+  "name": "KrazyPulse QA Workbench",
+  "description": "Interactive Software Quality Assurance and Test Engineering workbench with STLC test runner, boundary and negative input sandbox, live REST API inspector, defect tracker, and exportable QA reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

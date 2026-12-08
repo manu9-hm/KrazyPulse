@@ -1,0 +1,250 @@
+{
+  "info": {
+    "_postman_id": "7f3a2c1e-8b4d-4d62-9e1a-1234567890ab",
+    "name": "KrazyPulse QA Workbench API",
+    "description": "Automated API verification collection for KrazyPulse QA Workbench endpoints covering health, record CRUD, boundary validation, 400/404/409/422 contracts, and latency assertions.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "createdRecordId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. GET /api/health (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Latency under 500ms', function () { pm.expect(pm.response.responseTime).to.be.below(500); });",
+              "pm.test('Service reports healthy', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.status).to.eql('healthy');",
+              "  pm.expect(json.service).to.eql('krazypulse-qa-workbench');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "02. GET /api/records (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Records array is returned', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.records).to.be.an('array');",
+              "  pm.expect(json.total).to.be.a('number');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/records"
+      }
+    },
+    {
+      "name": "03. POST /api/records/validate - Missing Required (400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 400 Bad Request', function () { pm.response.to.have.status(400); });",
+              "pm.test('Structured ERR_MISSING_REQUIRED returned', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.valid).to.eql(false);",
+              "  pm.expect(json.code).to.eql('ERR_MISSING_REQUIRED');",
+              "  pm.expect(json.fieldErrors.length).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"\",\n  \"email\": \"\",\n  \"ageOrQuantity\": \"\",\n  \"amount\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/api/records/validate"
+      }
+    },
+    {
+      "name": "04. POST /api/records/validate - Boundary Overflow (422 Unprocessable Entity)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 422 Unprocessable Entity', function () { pm.response.to.have.status(422); });",
+              "pm.test('Field errors include ERR_BOUNDARY_RANGE and ERR_INVALID_EMAIL', function () {",
+              "  const json = pm.response.json();",
+              "  const codes = json.fieldErrors.map(e => e.code);",
+              "  pm.expect(codes).to.include('ERR_BOUNDARY_RANGE');",
+              "  pm.expect(codes).to.include('ERR_INVALID_EMAIL');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"valid_user_01\",\n  \"email\": \"bad-email@nodomain\",\n  \"ageOrQuantity\": 101,\n  \"amount\": 150.00,\n  \"promoCode\": \"QA2026\"\n}"
+        },
+        "url": "{{baseUrl}}/api/records/validate"
+      }
+    },
+    {
+      "name": "05. POST /api/records - Create Valid Record (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 201 Created', function () { pm.response.to.have.status(201); });",
+              "pm.test('Record ID generated', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.record.id).to.be.a('string');",
+              "  pm.collectionVariables.set('createdRecordId', json.record.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"postman_qa_{{$timestamp}}\",\n  \"email\": \"postman.{{$timestamp}}@krazypulse.dev\",\n  \"ageOrQuantity\": 50,\n  \"amount\": 499.99,\n  \"promoCode\": \"POSTMAN26\"\n}"
+        },
+        "url": "{{baseUrl}}/api/records"
+      }
+    },
+    {
+      "name": "06. POST /api/records - Duplicate Conflict (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 409 Conflict', function () { pm.response.to.have.status(409); });",
+              "pm.test('Error code is ERR_DUPLICATE_RECORD', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.code).to.eql('ERR_DUPLICATE_RECORD');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"duplicate_check\",\n  \"email\": \"elena.vance@krazypulse.dev\",\n  \"ageOrQuantity\": 10,\n  \"amount\": 50.00,\n  \"promoCode\": \"QA2026\"\n}"
+        },
+        "url": "{{baseUrl}}/api/records"
+      }
+    },
+    {
+      "name": "07. GET /api/records/REC-1001 (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Record matches REC-1001', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.record.id).to.eql('REC-1001');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/records/REC-1001"
+      }
+    },
+    {
+      "name": "08. GET /api/records/REC-9999 (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 404 Not Found', function () { pm.response.to.have.status(404); });",
+              "pm.test('Error code is ERR_RECORD_NOT_FOUND', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.code).to.eql('ERR_RECORD_NOT_FOUND');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/records/REC-9999"
+      }
+    }
+  ]
+}
